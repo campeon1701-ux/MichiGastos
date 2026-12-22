@@ -1,5 +1,5 @@
-const CACHE = 'gastos-v1';
-const ASSETS = ['./index.html', './manifest.json'];
+const CACHE = 'gastos-v2';
+const ASSETS = ['./index.html', './manifest.json', './gato-gasto.gif', './gato-ingreso.gif'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

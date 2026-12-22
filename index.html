@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Michigastos</title>
-<meta name="claude:search" content="Michigastos: app de registro de gastos personal offline. PWA para apuntar gastos diarios con conceptos predeterminados, notas, fondo de pantalla personalizable y resúmenes por día, semana y mes. Genera reportes exportables. Icono de un gato naranja con billetes.">
+<meta name="claude:search" content="Michigastos: app de registro de gastos e ingresos personal offline. PWA con conceptos predeterminados, notas, fondo de pantalla personalizable, resúmenes por día semana y mes, balance gastos vs ingresos, y GIF animado de gato al registrar. Genera reportes exportables.">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Palette: dark glass over any wallpaper */
 :root {
   --bg: rgba(15, 15, 20, 0.82);
   --card: rgba(255, 255, 255, 0.08);
@@ -22,6 +21,8 @@
   --text-dim: rgba(240, 240, 245, 0.55);
   --accent: #6ee7b7;
   --accent-dim: rgba(110, 231, 183, 0.15);
+  --income: #60a5fa;
+  --income-dim: rgba(96, 165, 250, 0.15);
   --danger: #f87171;
   --border: rgba(255, 255, 255, 0.1);
   --radius: 14px;
@@ -30,10 +31,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -46,578 +44,318 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-body {
-  position: relative;
-  overflow-x: hidden;
-}
+body { position: relative; overflow-x: hidden; }
 
 #wallpaper {
-  position: fixed;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
+  position: fixed; inset: 0;
+  background-size: cover; background-position: center;
   z-index: 0;
 }
-
 #wallpaper::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  content: ''; position: absolute; inset: 0;
   background: var(--bg);
 }
 
 .app {
-  position: relative;
-  z-index: 1;
+  position: relative; z-index: 1;
   min-height: 100%;
   padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 72px);
 }
 
-/* Nav tabs at bottom */
+/* Bottom nav */
 .bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 100;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
   display: flex;
   background: var(--card-solid);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-
 .nav-btn {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 10px 4px 8px;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font: 500 10px/1 var(--font);
-  cursor: pointer;
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 10px 4px 8px; background: none; border: none;
+  color: var(--text-dim); font: 500 10px/1 var(--font); cursor: pointer;
   transition: color 0.15s;
 }
-
 .nav-btn.active { color: var(--accent); }
 .nav-btn svg { width: 22px; height: 22px; }
 
-/* Sections */
 .section { display: none; }
 .section.active { display: block; }
 
-/* Input section -- the main screen */
-.amount-display {
-  text-align: center;
-  padding: 28px 0 20px;
+/* Mode toggle (gasto / ingreso) */
+.mode-toggle {
+  display: flex; gap: 4px; margin-bottom: 12px;
+  background: var(--card); border-radius: var(--radius);
+  padding: 4px; border: 1px solid var(--border);
 }
+.mode-btn {
+  flex: 1; padding: 10px; border: none; border-radius: 10px;
+  font: 600 14px/1 var(--font); cursor: pointer;
+  background: transparent; color: var(--text-dim);
+  transition: background 0.15s, color 0.15s;
+}
+.mode-btn.active-expense { background: var(--accent-dim); color: var(--accent); }
+.mode-btn.active-income { background: var(--income-dim); color: var(--income); }
 
+/* Amount */
+.amount-display { text-align: center; padding: 20px 0 16px; }
 .amount-display .currency {
-  font-size: 28px;
-  font-weight: 600;
-  opacity: 0.5;
-  vertical-align: top;
-  line-height: 1.4;
+  font-size: 28px; font-weight: 600; opacity: 0.5;
+  vertical-align: top; line-height: 1.4;
 }
-
 .amount-display .value {
-  font-size: 56px;
-  font-weight: 700;
-  letter-spacing: -2px;
+  font-size: 56px; font-weight: 700; letter-spacing: -2px;
   font-variant-numeric: tabular-nums;
 }
+.amount-display.income-mode .value { color: var(--income); }
 
+/* Concepts grid */
 .concepts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; margin-bottom: 14px;
 }
-
 .concept-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
   padding: 12px 6px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: 500 11px/1.2 var(--font);
-  cursor: pointer;
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: 500 11px/1.2 var(--font); cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
-
 .concept-btn.selected {
-  background: var(--accent-dim);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent-dim); border-color: var(--accent); color: var(--accent);
 }
-
+.concept-btn.selected-income {
+  background: var(--income-dim); border-color: var(--income); color: var(--income);
+}
 .concept-btn .icon { font-size: 20px; }
 
-.note-row {
-  margin-bottom: 12px;
-}
-
+/* Note */
+.note-row { margin-bottom: 12px; }
 .note-input {
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: 400 14px/1.4 var(--font);
-  outline: none;
+  width: 100%; padding: 12px 14px;
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: 400 14px/1.4 var(--font); outline: none;
   transition: border-color 0.15s;
 }
-
 .note-input::placeholder { color: var(--text-dim); }
 .note-input:focus { border-color: var(--accent); }
 
 /* Numpad */
 .numpad {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-bottom: 12px;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; margin-bottom: 12px;
 }
-
 .num-btn {
   padding: 16px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: 600 22px/1 var(--font);
-  cursor: pointer;
-  transition: background 0.15s;
-  text-align: center;
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: 600 22px/1 var(--font); cursor: pointer;
+  transition: background 0.15s; text-align: center;
 }
-
 .num-btn:active { background: rgba(255,255,255,0.15); }
-
-.num-btn.delete {
-  font-size: 18px;
-}
+.num-btn.delete { font-size: 18px; }
 
 .save-btn {
-  width: 100%;
-  padding: 16px;
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius);
-  color: #0f0f14;
-  font: 700 16px/1 var(--font);
-  cursor: pointer;
-  letter-spacing: 0.3px;
-  transition: opacity 0.15s;
+  width: 100%; padding: 16px; border: none; border-radius: var(--radius);
+  color: #0f0f14; font: 700 16px/1 var(--font); cursor: pointer;
+  letter-spacing: 0.3px; transition: opacity 0.15s;
 }
-
+.save-btn.expense-mode { background: var(--accent); }
+.save-btn.income-mode { background: var(--income); }
 .save-btn:disabled { opacity: 0.3; cursor: default; }
 .save-btn:active:not(:disabled) { opacity: 0.8; }
 
 /* Summary cards */
-.summary-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-}
-
+.summary-cards { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
 .summary-card {
   padding: 16px 18px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
 }
-
 .summary-card .label {
-  font: 500 12px/1 var(--font);
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 6px;
+  font: 500 12px/1 var(--font); color: var(--text-dim);
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
 }
-
 .summary-card .amount {
-  font: 700 28px/1.1 var(--font);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -1px;
+  font: 700 28px/1.1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -1px;
 }
-
-.summary-card .count {
-  font: 400 12px/1 var(--font);
-  color: var(--text-dim);
-  margin-top: 4px;
+.summary-card .sub-row {
+  display: flex; gap: 16px; margin-top: 6px;
 }
+.summary-card .sub-item {
+  font: 400 12px/1 var(--font); color: var(--text-dim);
+}
+.summary-card .sub-item .expense-color { color: var(--accent); }
+.summary-card .sub-item .income-color { color: var(--income); }
 
-/* History list */
+.balance-positive { color: var(--income); }
+.balance-negative { color: var(--danger); }
+
+/* History */
 .history-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
 }
-
-.history-header h2 {
-  font: 600 16px/1 var(--font);
-}
-
-.history-filter {
-  display: flex;
-  gap: 4px;
-}
-
+.history-header h2 { font: 600 16px/1 var(--font); }
+.history-filter { display: flex; gap: 4px; }
 .filter-btn {
-  padding: 6px 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  color: var(--text-dim);
-  font: 500 11px/1 var(--font);
-  cursor: pointer;
+  padding: 6px 12px; background: var(--card);
+  border: 1px solid var(--border); border-radius: 20px;
+  color: var(--text-dim); font: 500 11px/1 var(--font); cursor: pointer;
 }
+.filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
-.filter-btn.active {
-  background: var(--accent-dim);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
+.history-list { display: flex; flex-direction: column; gap: 6px; }
 .history-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
 }
-
 .history-item .hi-icon {
-  font-size: 20px;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--card);
-  border-radius: 10px;
-  flex-shrink: 0;
+  font-size: 20px; width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); border-radius: 10px; flex-shrink: 0;
 }
-
-.history-item .hi-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.history-item .hi-concept {
-  font: 500 14px/1.2 var(--font);
-}
-
+.history-item .hi-info { flex: 1; min-width: 0; }
+.history-item .hi-concept { font: 500 14px/1.2 var(--font); }
 .history-item .hi-note {
-  font: 400 11px/1.2 var(--font);
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 400 11px/1.2 var(--font); color: var(--text-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-
-.history-item .hi-right {
-  text-align: right;
-  flex-shrink: 0;
-}
-
-.history-item .hi-amount {
-  font: 600 15px/1.2 var(--font);
-}
-
-.history-item .hi-date {
-  font: 400 10px/1.2 var(--font);
-  color: var(--text-dim);
-}
-
+.history-item .hi-right { text-align: right; flex-shrink: 0; }
+.history-item .hi-amount { font: 600 15px/1.2 var(--font); }
+.history-item .hi-amount.income { color: var(--income); }
+.history-item .hi-amount.expense { color: var(--accent); }
+.history-item .hi-date { font: 400 10px/1.2 var(--font); color: var(--text-dim); }
 .history-item .hi-delete {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--danger);
-  font-size: 16px;
-  cursor: pointer;
-  opacity: 0.5;
-  flex-shrink: 0;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  background: none; border: none; color: var(--danger); font-size: 16px;
+  cursor: pointer; opacity: 0.5; flex-shrink: 0;
 }
-
 .history-item .hi-delete:active { opacity: 1; }
 
 .empty-state {
-  text-align: center;
-  padding: 40px 20px;
-  color: var(--text-dim);
-  font: 400 14px/1.5 var(--font);
+  text-align: center; padding: 40px 20px;
+  color: var(--text-dim); font: 400 14px/1.5 var(--font);
 }
 
 /* Settings */
-.settings-section {
-  margin-bottom: 24px;
-}
-
+.settings-section { margin-bottom: 24px; }
 .settings-section h3 {
-  font: 600 14px/1 var(--font);
-  margin-bottom: 12px;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font: 600 14px/1 var(--font); margin-bottom: 12px;
+  color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px;
 }
 
-.wallpaper-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
+.wallpaper-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .wp-option {
-  aspect-ratio: 9/16;
-  border-radius: var(--radius);
-  border: 2px solid transparent;
-  cursor: pointer;
-  overflow: hidden;
-  position: relative;
-  background-size: cover;
-  background-position: center;
+  aspect-ratio: 9/16; border-radius: var(--radius); border: 2px solid transparent;
+  cursor: pointer; overflow: hidden; position: relative;
+  background-size: cover; background-position: center;
 }
-
 .wp-option.active { border-color: var(--accent); }
-
 .wp-option.none-bg {
   background: linear-gradient(135deg, #1a1a2e, #16213e);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-dim);
-  font: 500 11px/1 var(--font);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-dim); font: 500 11px/1 var(--font);
 }
-
 .wp-upload {
-  aspect-ratio: 9/16;
-  border-radius: var(--radius);
-  border: 2px dashed var(--border);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--text-dim);
-  font: 500 11px/1.2 var(--font);
-  transition: border-color 0.15s;
+  aspect-ratio: 9/16; border-radius: var(--radius); border: 2px dashed var(--border);
+  cursor: pointer; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px;
+  color: var(--text-dim); font: 500 11px/1.2 var(--font); transition: border-color 0.15s;
 }
-
 .wp-upload:active { border-color: var(--accent); }
 .wp-upload svg { width: 24px; height: 24px; }
 
 .report-section { margin-top: 8px; }
-
 .report-btn {
-  width: 100%;
-  padding: 14px;
-  background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: 500 14px/1 var(--font);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  transition: background 0.15s;
+  width: 100%; padding: 14px;
+  background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: 500 14px/1 var(--font); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 8px; transition: background 0.15s;
 }
-
 .report-btn:active { background: rgba(255,255,255,0.12); }
-
 .report-btn svg { width: 18px; height: 18px; }
 
-.concepts-manage {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
+.concepts-manage { display: flex; flex-direction: column; gap: 6px; }
 .concept-manage-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
 }
-
 .concept-manage-item .cmi-icon { font-size: 18px; width: 28px; text-align: center; }
 .concept-manage-item .cmi-name { flex: 1; font: 500 13px/1 var(--font); }
-
 .concept-manage-item .cmi-delete {
-  background: none;
-  border: none;
-  color: var(--danger);
-  font-size: 14px;
-  cursor: pointer;
-  opacity: 0.5;
-  padding: 4px;
+  background: none; border: none; color: var(--danger); font-size: 14px;
+  cursor: pointer; opacity: 0.5; padding: 4px;
 }
 
-.add-concept-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
+.add-concept-row { display: flex; gap: 8px; margin-top: 8px; }
 .add-concept-row input {
-  flex: 1;
-  padding: 10px 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font: 400 13px/1 var(--font);
-  outline: none;
+  flex: 1; padding: 10px 12px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font: 400 13px/1 var(--font); outline: none;
 }
-
 .add-concept-row input::placeholder { color: var(--text-dim); }
 .add-concept-row input:focus { border-color: var(--accent); }
-
 .add-concept-row select {
-  width: 50px;
-  padding: 10px 6px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  color: var(--text);
-  font-size: 18px;
-  text-align: center;
-  outline: none;
+  width: 50px; padding: 10px 6px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  color: var(--text); font-size: 18px; text-align: center; outline: none;
   -webkit-appearance: none;
 }
-
 .add-concept-btn {
-  padding: 10px 16px;
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius);
-  color: #0f0f14;
-  font: 600 13px/1 var(--font);
-  cursor: pointer;
+  padding: 10px 16px; background: var(--accent); border: none; border-radius: var(--radius);
+  color: #0f0f14; font: 600 13px/1 var(--font); cursor: pointer;
 }
 
-/* Toasts */
-.toast {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) scale(0.9);
-  background: var(--card-solid);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 20px 28px;
-  z-index: 200;
+/* GIF overlay */
+.gif-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.25s;
+}
+.gif-overlay.show { opacity: 1; pointer-events: auto; }
+.gif-overlay img {
+  width: 220px; height: 220px; object-fit: cover;
+  border-radius: 24px; border: 3px solid var(--border);
+}
+.gif-overlay .gif-text {
+  margin-top: 16px; font: 700 20px/1.3 var(--font);
   text-align: center;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s, transform 0.2s;
 }
-
-.toast.show {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(1);
-  pointer-events: auto;
+.gif-overlay .gif-amount {
+  font: 700 32px/1.2 var(--font);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
 }
+.gif-amount.expense-color { color: var(--accent); }
+.gif-amount.income-color { color: var(--income); }
 
-.toast .toast-icon { font-size: 36px; margin-bottom: 8px; }
-.toast .toast-text { font: 500 14px/1.3 var(--font); }
+.section-title { font: 700 22px/1.2 var(--font); margin-bottom: 16px; letter-spacing: -0.3px; }
 
-.section-title {
-  font: 700 22px/1.2 var(--font);
-  margin-bottom: 16px;
-  letter-spacing: -0.3px;
-}
-
-/* Concept breakdown in summary */
-.breakdown {
-  margin-top: 16px;
-}
-
-.breakdown h3 {
-  font: 600 14px/1 var(--font);
-  color: var(--text-dim);
-  margin-bottom: 10px;
-}
-
+/* Breakdown */
+.breakdown { margin-top: 16px; }
+.breakdown h3 { font: 600 14px/1 var(--font); color: var(--text-dim); margin-bottom: 10px; }
 .breakdown-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0; border-bottom: 1px solid var(--border);
 }
-
 .breakdown-item:last-child { border-bottom: none; }
-
-.breakdown-item .bi-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
+.breakdown-item .bi-left { display: flex; align-items: center; gap: 8px; }
 .breakdown-item .bi-icon { font-size: 16px; }
 .breakdown-item .bi-name { font: 500 13px/1 var(--font); }
 .breakdown-item .bi-amount { font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums; }
-
-.breakdown-bar {
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  margin-top: 4px;
-  overflow: hidden;
-}
-
-.breakdown-bar-fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 2px;
-  transition: width 0.3s;
-}
+.breakdown-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.breakdown-bar-fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+.breakdown-bar-fill.expense { background: var(--accent); }
+.breakdown-bar-fill.income { background: var(--income); }
 </style>
 </head>
 <body>
@@ -625,9 +363,14 @@ body {
 <div id="wallpaper"></div>
 
 <div class="app">
-  <!-- REGISTRO (main) -->
+  <!-- REGISTRO -->
   <div class="section active" id="sec-registro">
-    <div class="amount-display">
+    <div class="mode-toggle">
+      <button class="mode-btn active-expense" id="mode-expense">Gasto</button>
+      <button class="mode-btn" id="mode-income">Ingreso</button>
+    </div>
+
+    <div class="amount-display" id="amount-display">
       <span class="currency">&euro;</span><span class="value" id="display-amount">0</span>
     </div>
 
@@ -652,7 +395,7 @@ body {
       <button class="num-btn delete" data-num="del">&larr;</button>
     </div>
 
-    <button class="save-btn" id="save-btn" disabled>Guardar gasto</button>
+    <button class="save-btn expense-mode" id="save-btn" disabled>Guardar gasto</button>
   </div>
 
   <!-- RESUMEN -->
@@ -662,17 +405,26 @@ body {
       <div class="summary-card">
         <div class="label">Hoy</div>
         <div class="amount" id="sum-day">&euro;0</div>
-        <div class="count" id="count-day">0 gastos</div>
+        <div class="sub-row">
+          <span class="sub-item">Gastos: <span class="expense-color" id="exp-day">&euro;0</span></span>
+          <span class="sub-item">Ingresos: <span class="income-color" id="inc-day">&euro;0</span></span>
+        </div>
       </div>
       <div class="summary-card">
         <div class="label">Esta semana</div>
         <div class="amount" id="sum-week">&euro;0</div>
-        <div class="count" id="count-week">0 gastos</div>
+        <div class="sub-row">
+          <span class="sub-item">Gastos: <span class="expense-color" id="exp-week">&euro;0</span></span>
+          <span class="sub-item">Ingresos: <span class="income-color" id="inc-week">&euro;0</span></span>
+        </div>
       </div>
       <div class="summary-card">
         <div class="label">Este mes</div>
         <div class="amount" id="sum-month">&euro;0</div>
-        <div class="count" id="count-month">0 gastos</div>
+        <div class="sub-row">
+          <span class="sub-item">Gastos: <span class="expense-color" id="exp-month">&euro;0</span></span>
+          <span class="sub-item">Ingresos: <span class="income-color" id="inc-month">&euro;0</span></span>
+        </div>
       </div>
     </div>
 
@@ -688,7 +440,7 @@ body {
       </div>
     </div>
     <div class="history-list" id="history-list">
-      <div class="empty-state">Sin gastos registrados</div>
+      <div class="empty-state">Sin movimientos registrados</div>
     </div>
   </div>
 
@@ -709,7 +461,7 @@ body {
     </div>
 
     <div class="settings-section">
-      <h3>Conceptos</h3>
+      <h3>Conceptos de gasto</h3>
       <div class="concepts-manage" id="concepts-manage"></div>
       <div class="add-concept-row">
         <input type="text" id="new-concept-name" placeholder="Nombre" maxlength="20">
@@ -721,6 +473,20 @@ body {
           <option>📦</option><option>🔧</option>
         </select>
         <button class="add-concept-btn" id="add-concept-btn">+</button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Conceptos de ingreso</h3>
+      <div class="concepts-manage" id="income-concepts-manage"></div>
+      <div class="add-concept-row">
+        <input type="text" id="new-income-concept-name" placeholder="Nombre" maxlength="20">
+        <select id="new-income-concept-icon">
+          <option>💰</option><option>💼</option><option>🏦</option><option>🎓</option>
+          <option>🎁</option><option>📈</option><option>🤝</option><option>💻</option>
+          <option>📦</option>
+        </select>
+        <button class="add-concept-btn" id="add-income-concept-btn">+</button>
       </div>
     </div>
 
@@ -758,10 +524,11 @@ body {
   </button>
 </nav>
 
-<!-- Toast -->
-<div class="toast" id="toast">
-  <div class="toast-icon" id="toast-icon"></div>
-  <div class="toast-text" id="toast-text"></div>
+<!-- GIF overlay -->
+<div class="gif-overlay" id="gif-overlay">
+  <img id="gif-img" src="" alt="">
+  <div class="gif-text" id="gif-label"></div>
+  <div class="gif-amount" id="gif-amount"></div>
 </div>
 
 <script>
@@ -771,8 +538,7 @@ if ('serviceWorker' in navigator) {
 (function() {
   'use strict';
 
-  // ---- DATA ----
-  const DEFAULTS_CONCEPTS = [
+  const DEFAULT_EXPENSE_CONCEPTS = [
     { id: 'super', name: 'Super', icon: '🛒' },
     { id: 'comida', name: 'Comida fuera', icon: '🍽' },
     { id: 'transporte', name: 'Transporte', icon: '🚗' },
@@ -784,34 +550,73 @@ if ('serviceWorker' in navigator) {
     { id: 'otros', name: 'Otros', icon: '📦' }
   ];
 
-  function loadData(key, fallback) {
+  const DEFAULT_INCOME_CONCEPTS = [
+    { id: 'salario', name: 'Salario', icon: '💼' },
+    { id: 'freelance', name: 'Freelance', icon: '💻' },
+    { id: 'transferencia', name: 'Transferencia', icon: '🏦' },
+    { id: 'regalo', name: 'Regalo', icon: '🎁' },
+    { id: 'beca', name: 'Beca', icon: '🎓' },
+    { id: 'otros-ing', name: 'Otros', icon: '💰' }
+  ];
+
+  function load(key, fallback) {
     try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
     catch { return fallback; }
   }
-  function saveData(key, val) {
+  function save(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
   }
 
-  let expenses = loadData('expenses', []);
-  let concepts = loadData('concepts', DEFAULTS_CONCEPTS);
-  let wallpaper = loadData('wallpaper', null);
+  let entries = load('entries', []);
+  // Migrate old 'expenses' data
+  if (!entries.length) {
+    const old = load('expenses', []);
+    if (old.length) {
+      entries = old.map(e => ({ ...e, type: 'expense' }));
+      save('entries', entries);
+    }
+  }
 
-  // ---- NAVIGATION ----
+  let expenseConcepts = load('expenseConcepts', load('concepts', DEFAULT_EXPENSE_CONCEPTS));
+  let incomeConcepts = load('incomeConcepts', DEFAULT_INCOME_CONCEPTS);
+  let wallpaper = load('wallpaper', null);
+  let mode = 'expense'; // or 'income'
+
+  // ---- NAV ----
   const sections = document.querySelectorAll('.section');
   const navBtns = document.querySelectorAll('.nav-btn');
-
   function switchSection(name) {
     sections.forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
     navBtns.forEach(b => b.classList.toggle('active', b.dataset.sec === name));
     if (name === 'resumen') updateSummary();
+    if (name === 'ajustes') { renderConceptsManage(); renderIncomeConceptsManage(); }
   }
-
   navBtns.forEach(b => b.addEventListener('click', () => switchSection(b.dataset.sec)));
 
-  // ---- AMOUNT INPUT ----
+  // ---- MODE TOGGLE ----
+  const modeExpBtn = document.getElementById('mode-expense');
+  const modeIncBtn = document.getElementById('mode-income');
+  const amountDisplay = document.getElementById('amount-display');
+  const saveBtn = document.getElementById('save-btn');
+
+  function setMode(m) {
+    mode = m;
+    modeExpBtn.className = 'mode-btn' + (m === 'expense' ? ' active-expense' : '');
+    modeIncBtn.className = 'mode-btn' + (m === 'income' ? ' active-income' : '');
+    amountDisplay.className = 'amount-display' + (m === 'income' ? ' income-mode' : '');
+    saveBtn.className = 'save-btn ' + (m === 'expense' ? 'expense-mode' : 'income-mode');
+    saveBtn.textContent = m === 'expense' ? 'Guardar gasto' : 'Guardar ingreso';
+    selectedConcept = null;
+    renderConcepts();
+    updateDisplay();
+  }
+
+  modeExpBtn.addEventListener('click', () => setMode('expense'));
+  modeIncBtn.addEventListener('click', () => setMode('income'));
+
+  // ---- AMOUNT ----
   let amountStr = '';
   const displayAmount = document.getElementById('display-amount');
-  const saveBtn = document.getElementById('save-btn');
 
   function updateDisplay() {
     displayAmount.textContent = amountStr || '0';
@@ -838,11 +643,19 @@ if ('serviceWorker' in navigator) {
   let selectedConcept = null;
   const conceptsGrid = document.getElementById('concepts-grid');
 
+  function currentConcepts() {
+    return mode === 'expense' ? expenseConcepts : incomeConcepts;
+  }
+
   function renderConcepts() {
+    const list = currentConcepts();
     conceptsGrid.innerHTML = '';
-    concepts.forEach(c => {
+    list.forEach(c => {
       const btn = document.createElement('button');
-      btn.className = 'concept-btn' + (selectedConcept === c.id ? ' selected' : '');
+      const sel = selectedConcept === c.id;
+      let cls = 'concept-btn';
+      if (sel) cls += mode === 'expense' ? ' selected' : ' selected-income';
+      btn.className = cls;
       btn.innerHTML = `<span class="icon">${c.icon}</span>${c.name}`;
       btn.addEventListener('click', () => {
         selectedConcept = selectedConcept === c.id ? null : c.id;
@@ -852,17 +665,38 @@ if ('serviceWorker' in navigator) {
       conceptsGrid.appendChild(btn);
     });
   }
-
   renderConcepts();
 
-  // ---- SAVE EXPENSE ----
+  // ---- GIF OVERLAY ----
+  function showGif(type, amount) {
+    const overlay = document.getElementById('gif-overlay');
+    const img = document.getElementById('gif-img');
+    const label = document.getElementById('gif-label');
+    const amtEl = document.getElementById('gif-amount');
+
+    // Force reload gif to replay animation
+    const src = type === 'expense' ? './gato-gasto.gif' : './gato-ingreso.gif';
+    img.src = '';
+    img.src = src + '?t=' + Date.now();
+
+    label.textContent = type === 'expense' ? 'Gasto registrado' : 'Ingreso registrado';
+    amtEl.textContent = (type === 'expense' ? '-' : '+') + '€' + amount.toFixed(2);
+    amtEl.className = 'gif-amount ' + (type === 'expense' ? 'expense-color' : 'income-color');
+
+    overlay.classList.add('show');
+    setTimeout(() => overlay.classList.remove('show'), 2200);
+  }
+
+  // ---- SAVE ----
   saveBtn.addEventListener('click', () => {
     const amount = parseFloat(amountStr);
     if (!amount || !selectedConcept) return;
 
-    const concept = concepts.find(c => c.id === selectedConcept);
-    const expense = {
+    const list = currentConcepts();
+    const concept = list.find(c => c.id === selectedConcept);
+    const entry = {
       id: Date.now(),
+      type: mode,
       amount,
       concept: concept.id,
       conceptName: concept.name,
@@ -871,8 +705,10 @@ if ('serviceWorker' in navigator) {
       date: new Date().toISOString()
     };
 
-    expenses.push(expense);
-    saveData('expenses', expenses);
+    entries.push(entry);
+    save('entries', entries);
+
+    showGif(mode, amount);
 
     // Reset
     amountStr = '';
@@ -880,18 +716,7 @@ if ('serviceWorker' in navigator) {
     document.getElementById('note-input').value = '';
     renderConcepts();
     updateDisplay();
-
-    showToast('✅', `€${amount.toFixed(2)} guardado`);
   });
-
-  // ---- TOAST ----
-  function showToast(icon, text) {
-    const t = document.getElementById('toast');
-    document.getElementById('toast-icon').textContent = icon;
-    document.getElementById('toast-text').textContent = text;
-    t.classList.add('show');
-    setTimeout(() => t.classList.remove('show'), 1200);
-  }
 
   // ---- SUMMARY ----
   function getDateRange(type) {
@@ -901,7 +726,7 @@ if ('serviceWorker' in navigator) {
       start.setHours(0, 0, 0, 0);
     } else if (type === 'week') {
       const day = start.getDay();
-      const diff = day === 0 ? 6 : day - 1; // Monday start
+      const diff = day === 0 ? 6 : day - 1;
       start.setDate(start.getDate() - diff);
       start.setHours(0, 0, 0, 0);
     } else if (type === 'month') {
@@ -911,67 +736,90 @@ if ('serviceWorker' in navigator) {
     return start;
   }
 
-  function filterExpenses(type) {
-    if (type === 'all') return [...expenses];
-    const start = getDateRange(type);
-    return expenses.filter(e => new Date(e.date) >= start);
+  function filterEntries(period, type) {
+    let list = type ? entries.filter(e => e.type === type) : [...entries];
+    if (period === 'all') return list;
+    const start = getDateRange(period);
+    return list.filter(e => new Date(e.date) >= start);
   }
 
-  function sumExpenses(list) {
-    return list.reduce((s, e) => s + e.amount, 0);
-  }
+  function sum(list) { return list.reduce((s, e) => s + e.amount, 0); }
 
   let currentFilter = 'all';
 
   function updateSummary() {
-    const dayList = filterExpenses('day');
-    const weekList = filterExpenses('week');
-    const monthList = filterExpenses('month');
+    ['day', 'week', 'month'].forEach(p => {
+      const exp = sum(filterEntries(p, 'expense'));
+      const inc = sum(filterEntries(p, 'income'));
+      const balance = inc - exp;
 
-    document.getElementById('sum-day').textContent = '€' + sumExpenses(dayList).toFixed(2);
-    document.getElementById('sum-week').textContent = '€' + sumExpenses(weekList).toFixed(2);
-    document.getElementById('sum-month').textContent = '€' + sumExpenses(monthList).toFixed(2);
-    document.getElementById('count-day').textContent = dayList.length + ' gasto' + (dayList.length !== 1 ? 's' : '');
-    document.getElementById('count-week').textContent = weekList.length + ' gasto' + (weekList.length !== 1 ? 's' : '');
-    document.getElementById('count-month').textContent = monthList.length + ' gasto' + (monthList.length !== 1 ? 's' : '');
+      const balEl = document.getElementById('sum-' + p);
+      balEl.textContent = (balance >= 0 ? '+' : '') + '€' + balance.toFixed(2);
+      balEl.className = 'amount ' + (balance >= 0 ? 'balance-positive' : 'balance-negative');
 
-    // Breakdown by concept for month
-    renderBreakdown(monthList);
+      document.getElementById('exp-' + p).textContent = '€' + exp.toFixed(2);
+      document.getElementById('inc-' + p).textContent = '€' + inc.toFixed(2);
+    });
 
-    // History
+    renderBreakdown();
     renderHistory();
   }
 
-  function renderBreakdown(list) {
+  function renderBreakdown() {
     const container = document.getElementById('breakdown-month');
-    if (!list.length) { container.innerHTML = ''; return; }
+    const expList = filterEntries('month', 'expense');
+    const incList = filterEntries('month', 'income');
 
-    const groups = {};
-    list.forEach(e => {
-      if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, icon: e.conceptIcon, total: 0 };
-      groups[e.concept].total += e.amount;
-    });
+    if (!expList.length && !incList.length) { container.innerHTML = ''; return; }
 
-    const total = sumExpenses(list);
-    const sorted = Object.values(groups).sort((a, b) => b.total - a.total);
+    let html = '';
 
-    container.innerHTML = '<h3>Por concepto (mes)</h3>' +
-      sorted.map(g => `
+    if (expList.length) {
+      const groups = {};
+      expList.forEach(e => {
+        if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, icon: e.conceptIcon, total: 0 };
+        groups[e.concept].total += e.amount;
+      });
+      const total = sum(expList);
+      const sorted = Object.values(groups).sort((a, b) => b.total - a.total);
+      html += '<h3>Gastos por concepto (mes)</h3>';
+      html += sorted.map(g => `
         <div class="breakdown-item">
           <div class="bi-left"><span class="bi-icon">${g.icon}</span><span class="bi-name">${g.name}</span></div>
           <span class="bi-amount">€${g.total.toFixed(2)}</span>
         </div>
-        <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:${(g.total / total * 100).toFixed(1)}%"></div></div>
+        <div class="breakdown-bar"><div class="breakdown-bar-fill expense" style="width:${(g.total / total * 100).toFixed(1)}%"></div></div>
       `).join('');
+    }
+
+    if (incList.length) {
+      const groups = {};
+      incList.forEach(e => {
+        if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, icon: e.conceptIcon, total: 0 };
+        groups[e.concept].total += e.amount;
+      });
+      const total = sum(incList);
+      const sorted = Object.values(groups).sort((a, b) => b.total - a.total);
+      html += '<h3 style="margin-top:16px">Ingresos por concepto (mes)</h3>';
+      html += sorted.map(g => `
+        <div class="breakdown-item">
+          <div class="bi-left"><span class="bi-icon">${g.icon}</span><span class="bi-name">${g.name}</span></div>
+          <span class="bi-amount">€${g.total.toFixed(2)}</span>
+        </div>
+        <div class="breakdown-bar"><div class="breakdown-bar-fill income" style="width:${(g.total / total * 100).toFixed(1)}%"></div></div>
+      `).join('');
+    }
+
+    container.innerHTML = html;
   }
 
   // ---- HISTORY ----
   function renderHistory() {
-    const list = filterExpenses(currentFilter).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const list = filterEntries(currentFilter).sort((a, b) => new Date(b.date) - new Date(a.date));
     const container = document.getElementById('history-list');
 
     if (!list.length) {
-      container.innerHTML = '<div class="empty-state">Sin gastos en este periodo</div>';
+      container.innerHTML = '<div class="empty-state">Sin movimientos en este periodo</div>';
       return;
     }
 
@@ -979,6 +827,9 @@ if ('serviceWorker' in navigator) {
       const d = new Date(e.date);
       const dateStr = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' +
                       d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const isIncome = e.type === 'income';
+      const sign = isIncome ? '+' : '-';
+      const colorCls = isIncome ? 'income' : 'expense';
       return `
         <div class="history-item" data-id="${e.id}">
           <div class="hi-icon">${e.conceptIcon}</div>
@@ -987,21 +838,20 @@ if ('serviceWorker' in navigator) {
             ${e.note ? `<div class="hi-note">${e.note}</div>` : ''}
           </div>
           <div class="hi-right">
-            <div class="hi-amount">€${e.amount.toFixed(2)}</div>
+            <div class="hi-amount ${colorCls}">${sign}€${e.amount.toFixed(2)}</div>
             <div class="hi-date">${dateStr}</div>
           </div>
-          <button class="hi-delete" onclick="deleteExpense(${e.id})">✕</button>
+          <button class="hi-delete" onclick="deleteEntry(${e.id})">✕</button>
         </div>`;
     }).join('');
   }
 
-  window.deleteExpense = function(id) {
-    expenses = expenses.filter(e => e.id !== id);
-    saveData('expenses', expenses);
+  window.deleteEntry = function(id) {
+    entries = entries.filter(e => e.id !== id);
+    save('entries', entries);
     updateSummary();
   };
 
-  // Filter buttons
   document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
@@ -1013,150 +863,161 @@ if ('serviceWorker' in navigator) {
 
   // ---- WALLPAPER ----
   const wallpaperEl = document.getElementById('wallpaper');
-
   function applyWallpaper() {
-    if (wallpaper) {
-      wallpaperEl.style.backgroundImage = `url(${wallpaper})`;
-    } else {
-      wallpaperEl.style.backgroundImage = 'none';
-    }
+    wallpaperEl.style.backgroundImage = wallpaper ? `url(${wallpaper})` : 'none';
   }
-
   applyWallpaper();
 
-  // Upload
-  document.getElementById('wp-upload').addEventListener('click', () => {
-    document.getElementById('wp-file').click();
-  });
-
+  document.getElementById('wp-upload').addEventListener('click', () => document.getElementById('wp-file').click());
   document.getElementById('wp-file').addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
       wallpaper = ev.target.result;
-      saveData('wallpaper', wallpaper);
+      save('wallpaper', wallpaper);
       applyWallpaper();
       renderWallpaperGrid();
-      showToast('🖼', 'Fondo actualizado');
     };
     reader.readAsDataURL(file);
   });
 
   function renderWallpaperGrid() {
-    const grid = document.getElementById('wallpaper-grid');
-    const noneOpt = grid.querySelector('.none-bg');
-    const upload = document.getElementById('wp-upload');
-
-    // Remove old custom previews
-    grid.querySelectorAll('.wp-custom').forEach(el => el.remove());
-
+    const noneOpt = document.querySelector('.none-bg');
     if (noneOpt) noneOpt.classList.toggle('active', !wallpaper);
-
-    noneOpt.addEventListener('click', () => {
-      wallpaper = null;
-      saveData('wallpaper', null);
-      applyWallpaper();
-      renderWallpaperGrid();
-    });
+    noneOpt.onclick = () => {
+      wallpaper = null; save('wallpaper', null); applyWallpaper(); renderWallpaperGrid();
+    };
   }
-
   renderWallpaperGrid();
 
-  // ---- CONCEPTS MANAGEMENT ----
+  // ---- EXPENSE CONCEPTS MANAGEMENT ----
   function renderConceptsManage() {
-    const container = document.getElementById('concepts-manage');
-    container.innerHTML = concepts.map(c => `
+    document.getElementById('concepts-manage').innerHTML = expenseConcepts.map(c => `
       <div class="concept-manage-item">
         <span class="cmi-icon">${c.icon}</span>
         <span class="cmi-name">${c.name}</span>
-        <button class="cmi-delete" onclick="deleteConcept('${c.id}')">✕</button>
+        <button class="cmi-delete" onclick="deleteExpenseConcept('${c.id}')">✕</button>
       </div>
     `).join('');
   }
-
-  window.deleteConcept = function(id) {
-    concepts = concepts.filter(c => c.id !== id);
-    saveData('concepts', concepts);
+  window.deleteExpenseConcept = function(id) {
+    expenseConcepts = expenseConcepts.filter(c => c.id !== id);
+    save('expenseConcepts', expenseConcepts);
     renderConceptsManage();
-    renderConcepts();
+    if (mode === 'expense') renderConcepts();
   };
-
   document.getElementById('add-concept-btn').addEventListener('click', () => {
     const nameInput = document.getElementById('new-concept-name');
-    const iconSelect = document.getElementById('new-concept-icon');
     const name = nameInput.value.trim();
     if (!name) return;
-    const id = name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
-    concepts.push({ id, name, icon: iconSelect.value });
-    saveData('concepts', concepts);
+    expenseConcepts.push({ id: name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now(), name, icon: document.getElementById('new-concept-icon').value });
+    save('expenseConcepts', expenseConcepts);
     renderConceptsManage();
-    renderConcepts();
+    if (mode === 'expense') renderConcepts();
     nameInput.value = '';
-    showToast('✅', `"${name}" agregado`);
   });
 
-  renderConceptsManage();
+  // ---- INCOME CONCEPTS MANAGEMENT ----
+  function renderIncomeConceptsManage() {
+    document.getElementById('income-concepts-manage').innerHTML = incomeConcepts.map(c => `
+      <div class="concept-manage-item">
+        <span class="cmi-icon">${c.icon}</span>
+        <span class="cmi-name">${c.name}</span>
+        <button class="cmi-delete" onclick="deleteIncomeConcept('${c.id}')">✕</button>
+      </div>
+    `).join('');
+  }
+  window.deleteIncomeConcept = function(id) {
+    incomeConcepts = incomeConcepts.filter(c => c.id !== id);
+    save('incomeConcepts', incomeConcepts);
+    renderIncomeConceptsManage();
+    if (mode === 'income') renderConcepts();
+  };
+  document.getElementById('add-income-concept-btn').addEventListener('click', () => {
+    const nameInput = document.getElementById('new-income-concept-name');
+    const name = nameInput.value.trim();
+    if (!name) return;
+    incomeConcepts.push({ id: name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now(), name, icon: document.getElementById('new-income-concept-icon').value });
+    save('incomeConcepts', incomeConcepts);
+    renderIncomeConceptsManage();
+    if (mode === 'income') renderConcepts();
+    nameInput.value = '';
+  });
 
   // ---- REPORTS ----
   function generateReport() {
     const now = new Date();
-    const monthList = filterExpenses('month');
-    const weekList = filterExpenses('week');
-    const allSorted = [...expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const all = [...entries].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    let report = '=== REPORTE DE GASTOS ===\n';
-    report += `Generado: ${now.toLocaleDateString('es-ES')} ${now.toLocaleTimeString('es-ES')}\n\n`;
+    let r = '=== REPORTE MICHIGASTOS ===\n';
+    r += `Generado: ${now.toLocaleDateString('es-ES')} ${now.toLocaleTimeString('es-ES')}\n\n`;
 
-    report += `--- RESUMEN ---\n`;
-    report += `Hoy: €${sumExpenses(filterExpenses('day')).toFixed(2)}\n`;
-    report += `Esta semana: €${sumExpenses(weekList).toFixed(2)}\n`;
-    report += `Este mes: €${sumExpenses(monthList).toFixed(2)}\n`;
-    report += `Total acumulado: €${sumExpenses(expenses).toFixed(2)}\n\n`;
-
-    // Breakdown by concept
-    if (monthList.length) {
-      const groups = {};
-      monthList.forEach(e => {
-        if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, total: 0, count: 0 };
-        groups[e.concept].total += e.amount;
-        groups[e.concept].count++;
-      });
-      report += `--- POR CONCEPTO (MES) ---\n`;
-      Object.values(groups).sort((a, b) => b.total - a.total).forEach(g => {
-        report += `${g.name}: €${g.total.toFixed(2)} (${g.count} gastos)\n`;
-      });
-      report += '\n';
-    }
-
-    report += `--- DETALLE ---\n`;
-    allSorted.forEach(e => {
-      const d = new Date(e.date);
-      const dateStr = d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-      report += `${dateStr} | ${e.conceptName} | €${e.amount.toFixed(2)}`;
-      if (e.note) report += ` | ${e.note}`;
-      report += '\n';
+    ['day', 'week', 'month'].forEach(p => {
+      const label = p === 'day' ? 'Hoy' : p === 'week' ? 'Esta semana' : 'Este mes';
+      const exp = sum(filterEntries(p, 'expense'));
+      const inc = sum(filterEntries(p, 'income'));
+      r += `${label}: Gastos €${exp.toFixed(2)} | Ingresos €${inc.toFixed(2)} | Balance ${(inc - exp >= 0 ? '+' : '')}€${(inc - exp).toFixed(2)}\n`;
     });
 
-    return report;
+    r += `Total acumulado: Gastos €${sum(entries.filter(e => e.type === 'expense')).toFixed(2)} | Ingresos €${sum(entries.filter(e => e.type === 'income')).toFixed(2)}\n\n`;
+
+    // Breakdown
+    const monthExp = filterEntries('month', 'expense');
+    if (monthExp.length) {
+      const g = {};
+      monthExp.forEach(e => {
+        if (!g[e.concept]) g[e.concept] = { name: e.conceptName, total: 0, count: 0 };
+        g[e.concept].total += e.amount; g[e.concept].count++;
+      });
+      r += '--- GASTOS POR CONCEPTO (MES) ---\n';
+      Object.values(g).sort((a, b) => b.total - a.total).forEach(x => {
+        r += `${x.name}: €${x.total.toFixed(2)} (${x.count})\n`;
+      });
+      r += '\n';
+    }
+
+    const monthInc = filterEntries('month', 'income');
+    if (monthInc.length) {
+      const g = {};
+      monthInc.forEach(e => {
+        if (!g[e.concept]) g[e.concept] = { name: e.conceptName, total: 0, count: 0 };
+        g[e.concept].total += e.amount; g[e.concept].count++;
+      });
+      r += '--- INGRESOS POR CONCEPTO (MES) ---\n';
+      Object.values(g).sort((a, b) => b.total - a.total).forEach(x => {
+        r += `${x.name}: €${x.total.toFixed(2)} (${x.count})\n`;
+      });
+      r += '\n';
+    }
+
+    r += '--- DETALLE ---\n';
+    all.forEach(e => {
+      const d = new Date(e.date);
+      const ds = d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const sign = e.type === 'income' ? '+' : '-';
+      r += `${ds} | ${e.type === 'income' ? 'INGRESO' : 'GASTO'} | ${e.conceptName} | ${sign}€${e.amount.toFixed(2)}`;
+      if (e.note) r += ` | ${e.note}`;
+      r += '\n';
+    });
+
+    return r;
   }
 
   document.getElementById('gen-report').addEventListener('click', () => {
     const report = generateReport();
     try {
       navigator.clipboard.writeText(report);
-      showToast('📋', 'Reporte copiado');
     } catch {
-      // Fallback: show in a prompt-like way
       const ta = document.createElement('textarea');
-      ta.value = report;
-      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
+      ta.value = report; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('📋', 'Reporte copiado');
     }
+    showGif('expense', 0);
+    document.getElementById('gif-label').textContent = 'Reporte copiado';
+    document.getElementById('gif-amount').textContent = '📋';
+    document.getElementById('gif-amount').className = 'gif-amount';
   });
 
   document.getElementById('download-report').addEventListener('click', () => {
@@ -1164,19 +1025,15 @@ if ('serviceWorker' in navigator) {
     const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `gastos-${new Date().toISOString().slice(0,10)}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('📥', 'Reporte descargado');
+    a.href = url; a.download = `michigastos-${new Date().toISOString().slice(0,10)}.txt`;
+    a.click(); URL.revokeObjectURL(url);
   });
 
   document.getElementById('clear-data').addEventListener('click', () => {
-    if (confirm('¿Borrar TODOS los gastos? Esta accion no se puede deshacer.')) {
-      expenses = [];
-      saveData('expenses', expenses);
+    if (confirm('¿Borrar TODOS los gastos e ingresos? No se puede deshacer.')) {
+      entries = [];
+      save('entries', entries);
       updateSummary();
-      showToast('🗑', 'Datos borrados');
     }
   });
 

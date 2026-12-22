@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Michigastos</title>
+<meta name="claude:search" content="Michigastos: app de registro de gastos personal offline. PWA para apuntar gastos diarios con conceptos predeterminados, notas, fondo de pantalla personalizable y resúmenes por día, semana y mes. Genera reportes exportables. Icono de un gato naranja con billetes.">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Palette: dark glass over any wallpaper */
+:root {
+  --bg: rgba(15, 15, 20, 0.82);
+  --card: rgba(255, 255, 255, 0.08);
+  --card-solid: rgba(30, 30, 40, 0.92);
+  --text: #f0f0f5;
+  --text-dim: rgba(240, 240, 245, 0.55);
+  --accent: #6ee7b7;
+  --accent-dim: rgba(110, 231, 183, 0.15);
+  --danger: #f87171;
+  --border: rgba(255, 255, 255, 0.1);
+  --radius: 14px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  font-family: var(--font);
+  color: var(--text);
+  background: #0f0f14;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  position: relative;
+  overflow-x: hidden;
+}
+
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 0;
+}
+
+#wallpaper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 72px);
+}
+
+/* Nav tabs at bottom */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  background: var(--card-solid);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 4px 8px;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font: 500 10px/1 var(--font);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.nav-btn.active { color: var(--accent); }
+.nav-btn svg { width: 22px; height: 22px; }
+
+/* Sections */
+.section { display: none; }
+.section.active { display: block; }
+
+/* Input section -- the main screen */
+.amount-display {
+  text-align: center;
+  padding: 28px 0 20px;
+}
+
+.amount-display .currency {
+  font-size: 28px;
+  font-weight: 600;
+  opacity: 0.5;
+  vertical-align: top;
+  line-height: 1.4;
+}
+
+.amount-display .value {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.concepts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.concept-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 6px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 500 11px/1.2 var(--font);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.concept-btn.selected {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.concept-btn .icon { font-size: 20px; }
+
+.note-row {
+  margin-bottom: 12px;
+}
+
+.note-input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 400 14px/1.4 var(--font);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.note-input::placeholder { color: var(--text-dim); }
+.note-input:focus { border-color: var(--accent); }
+
+/* Numpad */
+.numpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.num-btn {
+  padding: 16px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 600 22px/1 var(--font);
+  cursor: pointer;
+  transition: background 0.15s;
+  text-align: center;
+}
+
+.num-btn:active { background: rgba(255,255,255,0.15); }
+
+.num-btn.delete {
+  font-size: 18px;
+}
+
+.save-btn {
+  width: 100%;
+  padding: 16px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  color: #0f0f14;
+  font: 700 16px/1 var(--font);
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: opacity 0.15s;
+}
+
+.save-btn:disabled { opacity: 0.3; cursor: default; }
+.save-btn:active:not(:disabled) { opacity: 0.8; }
+
+/* Summary cards */
+.summary-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.summary-card {
+  padding: 16px 18px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.summary-card .label {
+  font: 500 12px/1 var(--font);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.summary-card .amount {
+  font: 700 28px/1.1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -1px;
+}
+
+.summary-card .count {
+  font: 400 12px/1 var(--font);
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+/* History list */
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.history-header h2 {
+  font: 600 16px/1 var(--font);
+}
+
+.history-filter {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-btn {
+  padding: 6px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  color: var(--text-dim);
+  font: 500 11px/1 var(--font);
+  cursor: pointer;
+}
+
+.filter-btn.active {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.history-item .hi-icon {
+  font-size: 20px;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card);
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.history-item .hi-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-item .hi-concept {
+  font: 500 14px/1.2 var(--font);
+}
+
+.history-item .hi-note {
+  font: 400 11px/1.2 var(--font);
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-item .hi-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.history-item .hi-amount {
+  font: 600 15px/1.2 var(--font);
+}
+
+.history-item .hi-date {
+  font: 400 10px/1.2 var(--font);
+  color: var(--text-dim);
+}
+
+.history-item .hi-delete {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.history-item .hi-delete:active { opacity: 1; }
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-dim);
+  font: 400 14px/1.5 var(--font);
+}
+
+/* Settings */
+.settings-section {
+  margin-bottom: 24px;
+}
+
+.settings-section h3 {
+  font: 600 14px/1 var(--font);
+  margin-bottom: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wallpaper-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wp-option {
+  aspect-ratio: 9/16;
+  border-radius: var(--radius);
+  border: 2px solid transparent;
+  cursor: pointer;
+  overflow: hidden;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+}
+
+.wp-option.active { border-color: var(--accent); }
+
+.wp-option.none-bg {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  font: 500 11px/1 var(--font);
+}
+
+.wp-upload {
+  aspect-ratio: 9/16;
+  border-radius: var(--radius);
+  border: 2px dashed var(--border);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font: 500 11px/1.2 var(--font);
+  transition: border-color 0.15s;
+}
+
+.wp-upload:active { border-color: var(--accent); }
+.wp-upload svg { width: 24px; height: 24px; }
+
+.report-section { margin-top: 8px; }
+
+.report-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 500 14px/1 var(--font);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  transition: background 0.15s;
+}
+
+.report-btn:active { background: rgba(255,255,255,0.12); }
+
+.report-btn svg { width: 18px; height: 18px; }
+
+.concepts-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.concept-manage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.concept-manage-item .cmi-icon { font-size: 18px; width: 28px; text-align: center; }
+.concept-manage-item .cmi-name { flex: 1; font: 500 13px/1 var(--font); }
+
+.concept-manage-item .cmi-delete {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 14px;
+  cursor: pointer;
+  opacity: 0.5;
+  padding: 4px;
+}
+
+.add-concept-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.add-concept-row input {
+  flex: 1;
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: 400 13px/1 var(--font);
+  outline: none;
+}
+
+.add-concept-row input::placeholder { color: var(--text-dim); }
+.add-concept-row input:focus { border-color: var(--accent); }
+
+.add-concept-row select {
+  width: 50px;
+  padding: 10px 6px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 18px;
+  text-align: center;
+  outline: none;
+  -webkit-appearance: none;
+}
+
+.add-concept-btn {
+  padding: 10px 16px;
+  background: var(--accent);
+  border: none;
+  border-radius: var(--radius);
+  color: #0f0f14;
+  font: 600 13px/1 var(--font);
+  cursor: pointer;
+}
+
+/* Toasts */
+.toast {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  background: var(--card-solid);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 28px;
+  z-index: 200;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  pointer-events: auto;
+}
+
+.toast .toast-icon { font-size: 36px; margin-bottom: 8px; }
+.toast .toast-text { font: 500 14px/1.3 var(--font); }
+
+.section-title {
+  font: 700 22px/1.2 var(--font);
+  margin-bottom: 16px;
+  letter-spacing: -0.3px;
+}
+
+/* Concept breakdown in summary */
+.breakdown {
+  margin-top: 16px;
+}
+
+.breakdown h3 {
+  font: 600 14px/1 var(--font);
+  color: var(--text-dim);
+  margin-bottom: 10px;
+}
+
+.breakdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.breakdown-item:last-child { border-bottom: none; }
+
+.breakdown-item .bi-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breakdown-item .bi-icon { font-size: 16px; }
+.breakdown-item .bi-name { font: 500 13px/1 var(--font); }
+.breakdown-item .bi-amount { font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums; }
+
+.breakdown-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.breakdown-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+</style>
+</head>
+<body>
+
+<div id="wallpaper"></div>
+
+<div class="app">
+  <!-- REGISTRO (main) -->
+  <div class="section active" id="sec-registro">
+    <div class="amount-display">
+      <span class="currency">&euro;</span><span class="value" id="display-amount">0</span>
+    </div>
+
+    <div class="concepts-grid" id="concepts-grid"></div>
+
+    <div class="note-row">
+      <input type="text" class="note-input" id="note-input" placeholder="Nota (opcional)" maxlength="100">
+    </div>
+
+    <div class="numpad">
+      <button class="num-btn" data-num="1">1</button>
+      <button class="num-btn" data-num="2">2</button>
+      <button class="num-btn" data-num="3">3</button>
+      <button class="num-btn" data-num="4">4</button>
+      <button class="num-btn" data-num="5">5</button>
+      <button class="num-btn" data-num="6">6</button>
+      <button class="num-btn" data-num="7">7</button>
+      <button class="num-btn" data-num="8">8</button>
+      <button class="num-btn" data-num="9">9</button>
+      <button class="num-btn" data-num=".">.</button>
+      <button class="num-btn" data-num="0">0</button>
+      <button class="num-btn delete" data-num="del">&larr;</button>
+    </div>
+
+    <button class="save-btn" id="save-btn" disabled>Guardar gasto</button>
+  </div>
+
+  <!-- RESUMEN -->
+  <div class="section" id="sec-resumen">
+    <h1 class="section-title">Resumen</h1>
+    <div class="summary-cards">
+      <div class="summary-card">
+        <div class="label">Hoy</div>
+        <div class="amount" id="sum-day">&euro;0</div>
+        <div class="count" id="count-day">0 gastos</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Esta semana</div>
+        <div class="amount" id="sum-week">&euro;0</div>
+        <div class="count" id="count-week">0 gastos</div>
+      </div>
+      <div class="summary-card">
+        <div class="label">Este mes</div>
+        <div class="amount" id="sum-month">&euro;0</div>
+        <div class="count" id="count-month">0 gastos</div>
+      </div>
+    </div>
+
+    <div class="breakdown" id="breakdown-month"></div>
+
+    <div class="history-header">
+      <h2>Historial</h2>
+      <div class="history-filter">
+        <button class="filter-btn active" data-filter="all">Todo</button>
+        <button class="filter-btn" data-filter="day">Hoy</button>
+        <button class="filter-btn" data-filter="week">Semana</button>
+        <button class="filter-btn" data-filter="month">Mes</button>
+      </div>
+    </div>
+    <div class="history-list" id="history-list">
+      <div class="empty-state">Sin gastos registrados</div>
+    </div>
+  </div>
+
+  <!-- AJUSTES -->
+  <div class="section" id="sec-ajustes">
+    <h1 class="section-title">Ajustes</h1>
+
+    <div class="settings-section">
+      <h3>Fondo de pantalla</h3>
+      <div class="wallpaper-grid" id="wallpaper-grid">
+        <div class="wp-option none-bg active" data-wp="none">Sin fondo</div>
+        <div class="wp-upload" id="wp-upload">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Subir imagen
+        </div>
+      </div>
+      <input type="file" id="wp-file" accept="image/*" style="display:none">
+    </div>
+
+    <div class="settings-section">
+      <h3>Conceptos</h3>
+      <div class="concepts-manage" id="concepts-manage"></div>
+      <div class="add-concept-row">
+        <input type="text" id="new-concept-name" placeholder="Nombre" maxlength="20">
+        <select id="new-concept-icon">
+          <option>🛒</option><option>🍽</option><option>🚗</option><option>🏠</option>
+          <option>💊</option><option>🎮</option><option>👕</option><option>📱</option>
+          <option>🎓</option><option>✈️</option><option>🎁</option><option>💡</option>
+          <option>🐾</option><option>💪</option><option>☕</option><option>🍺</option>
+          <option>📦</option><option>🔧</option>
+        </select>
+        <button class="add-concept-btn" id="add-concept-btn">+</button>
+      </div>
+    </div>
+
+    <div class="settings-section report-section">
+      <h3>Reporte</h3>
+      <button class="report-btn" id="gen-report">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Generar reporte (copiar)
+      </button>
+      <button class="report-btn" id="download-report">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Descargar reporte (.txt)
+      </button>
+      <button class="report-btn" id="clear-data" style="color:var(--danger);border-color:rgba(248,113,113,0.3)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        Borrar todos los datos
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-sec="registro">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    Registrar
+  </button>
+  <button class="nav-btn" data-sec="resumen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+    Resumen
+  </button>
+  <button class="nav-btn" data-sec="ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.32 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Ajustes
+  </button>
+</nav>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <div class="toast-icon" id="toast-icon"></div>
+  <div class="toast-text" id="toast-text"></div>
+</div>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+(function() {
+  'use strict';
+
+  // ---- DATA ----
+  const DEFAULTS_CONCEPTS = [
+    { id: 'super', name: 'Super', icon: '🛒' },
+    { id: 'comida', name: 'Comida fuera', icon: '🍽' },
+    { id: 'transporte', name: 'Transporte', icon: '🚗' },
+    { id: 'casa', name: 'Casa', icon: '🏠' },
+    { id: 'salud', name: 'Salud', icon: '💊' },
+    { id: 'ocio', name: 'Ocio', icon: '🎮' },
+    { id: 'ropa', name: 'Ropa', icon: '👕' },
+    { id: 'cafe', name: 'Cafe/Bar', icon: '☕' },
+    { id: 'otros', name: 'Otros', icon: '📦' }
+  ];
+
+  function loadData(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch { return fallback; }
+  }
+  function saveData(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  let expenses = loadData('expenses', []);
+  let concepts = loadData('concepts', DEFAULTS_CONCEPTS);
+  let wallpaper = loadData('wallpaper', null);
+
+  // ---- NAVIGATION ----
+  const sections = document.querySelectorAll('.section');
+  const navBtns = document.querySelectorAll('.nav-btn');
+
+  function switchSection(name) {
+    sections.forEach(s => s.classList.toggle('active', s.id === 'sec-' + name));
+    navBtns.forEach(b => b.classList.toggle('active', b.dataset.sec === name));
+    if (name === 'resumen') updateSummary();
+  }
+
+  navBtns.forEach(b => b.addEventListener('click', () => switchSection(b.dataset.sec)));
+
+  // ---- AMOUNT INPUT ----
+  let amountStr = '';
+  const displayAmount = document.getElementById('display-amount');
+  const saveBtn = document.getElementById('save-btn');
+
+  function updateDisplay() {
+    displayAmount.textContent = amountStr || '0';
+    saveBtn.disabled = !amountStr || parseFloat(amountStr) === 0 || !selectedConcept;
+  }
+
+  document.querySelectorAll('.num-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const n = btn.dataset.num;
+      if (n === 'del') {
+        amountStr = amountStr.slice(0, -1);
+      } else if (n === '.') {
+        if (!amountStr.includes('.')) amountStr += amountStr ? '.' : '0.';
+      } else {
+        if (amountStr.includes('.') && amountStr.split('.')[1].length >= 2) return;
+        if (amountStr === '0' && n !== '.') amountStr = n;
+        else amountStr += n;
+      }
+      updateDisplay();
+    });
+  });
+
+  // ---- CONCEPTS ----
+  let selectedConcept = null;
+  const conceptsGrid = document.getElementById('concepts-grid');
+
+  function renderConcepts() {
+    conceptsGrid.innerHTML = '';
+    concepts.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'concept-btn' + (selectedConcept === c.id ? ' selected' : '');
+      btn.innerHTML = `<span class="icon">${c.icon}</span>${c.name}`;
+      btn.addEventListener('click', () => {
+        selectedConcept = selectedConcept === c.id ? null : c.id;
+        renderConcepts();
+        updateDisplay();
+      });
+      conceptsGrid.appendChild(btn);
+    });
+  }
+
+  renderConcepts();
+
+  // ---- SAVE EXPENSE ----
+  saveBtn.addEventListener('click', () => {
+    const amount = parseFloat(amountStr);
+    if (!amount || !selectedConcept) return;
+
+    const concept = concepts.find(c => c.id === selectedConcept);
+    const expense = {
+      id: Date.now(),
+      amount,
+      concept: concept.id,
+      conceptName: concept.name,
+      conceptIcon: concept.icon,
+      note: document.getElementById('note-input').value.trim(),
+      date: new Date().toISOString()
+    };
+
+    expenses.push(expense);
+    saveData('expenses', expenses);
+
+    // Reset
+    amountStr = '';
+    selectedConcept = null;
+    document.getElementById('note-input').value = '';
+    renderConcepts();
+    updateDisplay();
+
+    showToast('✅', `€${amount.toFixed(2)} guardado`);
+  });
+
+  // ---- TOAST ----
+  function showToast(icon, text) {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-icon').textContent = icon;
+    document.getElementById('toast-text').textContent = text;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1200);
+  }
+
+  // ---- SUMMARY ----
+  function getDateRange(type) {
+    const now = new Date();
+    const start = new Date(now);
+    if (type === 'day') {
+      start.setHours(0, 0, 0, 0);
+    } else if (type === 'week') {
+      const day = start.getDay();
+      const diff = day === 0 ? 6 : day - 1; // Monday start
+      start.setDate(start.getDate() - diff);
+      start.setHours(0, 0, 0, 0);
+    } else if (type === 'month') {
+      start.setDate(1);
+      start.setHours(0, 0, 0, 0);
+    }
+    return start;
+  }
+
+  function filterExpenses(type) {
+    if (type === 'all') return [...expenses];
+    const start = getDateRange(type);
+    return expenses.filter(e => new Date(e.date) >= start);
+  }
+
+  function sumExpenses(list) {
+    return list.reduce((s, e) => s + e.amount, 0);
+  }
+
+  let currentFilter = 'all';
+
+  function updateSummary() {
+    const dayList = filterExpenses('day');
+    const weekList = filterExpenses('week');
+    const monthList = filterExpenses('month');
+
+    document.getElementById('sum-day').textContent = '€' + sumExpenses(dayList).toFixed(2);
+    document.getElementById('sum-week').textContent = '€' + sumExpenses(weekList).toFixed(2);
+    document.getElementById('sum-month').textContent = '€' + sumExpenses(monthList).toFixed(2);
+    document.getElementById('count-day').textContent = dayList.length + ' gasto' + (dayList.length !== 1 ? 's' : '');
+    document.getElementById('count-week').textContent = weekList.length + ' gasto' + (weekList.length !== 1 ? 's' : '');
+    document.getElementById('count-month').textContent = monthList.length + ' gasto' + (monthList.length !== 1 ? 's' : '');
+
+    // Breakdown by concept for month
+    renderBreakdown(monthList);
+
+    // History
+    renderHistory();
+  }
+
+  function renderBreakdown(list) {
+    const container = document.getElementById('breakdown-month');
+    if (!list.length) { container.innerHTML = ''; return; }
+
+    const groups = {};
+    list.forEach(e => {
+      if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, icon: e.conceptIcon, total: 0 };
+      groups[e.concept].total += e.amount;
+    });
+
+    const total = sumExpenses(list);
+    const sorted = Object.values(groups).sort((a, b) => b.total - a.total);
+
+    container.innerHTML = '<h3>Por concepto (mes)</h3>' +
+      sorted.map(g => `
+        <div class="breakdown-item">
+          <div class="bi-left"><span class="bi-icon">${g.icon}</span><span class="bi-name">${g.name}</span></div>
+          <span class="bi-amount">€${g.total.toFixed(2)}</span>
+        </div>
+        <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:${(g.total / total * 100).toFixed(1)}%"></div></div>
+      `).join('');
+  }
+
+  // ---- HISTORY ----
+  function renderHistory() {
+    const list = filterExpenses(currentFilter).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const container = document.getElementById('history-list');
+
+    if (!list.length) {
+      container.innerHTML = '<div class="empty-state">Sin gastos en este periodo</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(e => {
+      const d = new Date(e.date);
+      const dateStr = d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) + ' ' +
+                      d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="history-item" data-id="${e.id}">
+          <div class="hi-icon">${e.conceptIcon}</div>
+          <div class="hi-info">
+            <div class="hi-concept">${e.conceptName}</div>
+            ${e.note ? `<div class="hi-note">${e.note}</div>` : ''}
+          </div>
+          <div class="hi-right">
+            <div class="hi-amount">€${e.amount.toFixed(2)}</div>
+            <div class="hi-date">${dateStr}</div>
+          </div>
+          <button class="hi-delete" onclick="deleteExpense(${e.id})">✕</button>
+        </div>`;
+    }).join('');
+  }
+
+  window.deleteExpense = function(id) {
+    expenses = expenses.filter(e => e.id !== id);
+    saveData('expenses', expenses);
+    updateSummary();
+  };
+
+  // Filter buttons
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderHistory();
+    });
+  });
+
+  // ---- WALLPAPER ----
+  const wallpaperEl = document.getElementById('wallpaper');
+
+  function applyWallpaper() {
+    if (wallpaper) {
+      wallpaperEl.style.backgroundImage = `url(${wallpaper})`;
+    } else {
+      wallpaperEl.style.backgroundImage = 'none';
+    }
+  }
+
+  applyWallpaper();
+
+  // Upload
+  document.getElementById('wp-upload').addEventListener('click', () => {
+    document.getElementById('wp-file').click();
+  });
+
+  document.getElementById('wp-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      wallpaper = ev.target.result;
+      saveData('wallpaper', wallpaper);
+      applyWallpaper();
+      renderWallpaperGrid();
+      showToast('🖼', 'Fondo actualizado');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function renderWallpaperGrid() {
+    const grid = document.getElementById('wallpaper-grid');
+    const noneOpt = grid.querySelector('.none-bg');
+    const upload = document.getElementById('wp-upload');
+
+    // Remove old custom previews
+    grid.querySelectorAll('.wp-custom').forEach(el => el.remove());
+
+    if (noneOpt) noneOpt.classList.toggle('active', !wallpaper);
+
+    noneOpt.addEventListener('click', () => {
+      wallpaper = null;
+      saveData('wallpaper', null);
+      applyWallpaper();
+      renderWallpaperGrid();
+    });
+  }
+
+  renderWallpaperGrid();
+
+  // ---- CONCEPTS MANAGEMENT ----
+  function renderConceptsManage() {
+    const container = document.getElementById('concepts-manage');
+    container.innerHTML = concepts.map(c => `
+      <div class="concept-manage-item">
+        <span class="cmi-icon">${c.icon}</span>
+        <span class="cmi-name">${c.name}</span>
+        <button class="cmi-delete" onclick="deleteConcept('${c.id}')">✕</button>
+      </div>
+    `).join('');
+  }
+
+  window.deleteConcept = function(id) {
+    concepts = concepts.filter(c => c.id !== id);
+    saveData('concepts', concepts);
+    renderConceptsManage();
+    renderConcepts();
+  };
+
+  document.getElementById('add-concept-btn').addEventListener('click', () => {
+    const nameInput = document.getElementById('new-concept-name');
+    const iconSelect = document.getElementById('new-concept-icon');
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const id = name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
+    concepts.push({ id, name, icon: iconSelect.value });
+    saveData('concepts', concepts);
+    renderConceptsManage();
+    renderConcepts();
+    nameInput.value = '';
+    showToast('✅', `"${name}" agregado`);
+  });
+
+  renderConceptsManage();
+
+  // ---- REPORTS ----
+  function generateReport() {
+    const now = new Date();
+    const monthList = filterExpenses('month');
+    const weekList = filterExpenses('week');
+    const allSorted = [...expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    let report = '=== REPORTE DE GASTOS ===\n';
+    report += `Generado: ${now.toLocaleDateString('es-ES')} ${now.toLocaleTimeString('es-ES')}\n\n`;
+
+    report += `--- RESUMEN ---\n`;
+    report += `Hoy: €${sumExpenses(filterExpenses('day')).toFixed(2)}\n`;
+    report += `Esta semana: €${sumExpenses(weekList).toFixed(2)}\n`;
+    report += `Este mes: €${sumExpenses(monthList).toFixed(2)}\n`;
+    report += `Total acumulado: €${sumExpenses(expenses).toFixed(2)}\n\n`;
+
+    // Breakdown by concept
+    if (monthList.length) {
+      const groups = {};
+      monthList.forEach(e => {
+        if (!groups[e.concept]) groups[e.concept] = { name: e.conceptName, total: 0, count: 0 };
+        groups[e.concept].total += e.amount;
+        groups[e.concept].count++;
+      });
+      report += `--- POR CONCEPTO (MES) ---\n`;
+      Object.values(groups).sort((a, b) => b.total - a.total).forEach(g => {
+        report += `${g.name}: €${g.total.toFixed(2)} (${g.count} gastos)\n`;
+      });
+      report += '\n';
+    }
+
+    report += `--- DETALLE ---\n`;
+    allSorted.forEach(e => {
+      const d = new Date(e.date);
+      const dateStr = d.toLocaleDateString('es-ES') + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      report += `${dateStr} | ${e.conceptName} | €${e.amount.toFixed(2)}`;
+      if (e.note) report += ` | ${e.note}`;
+      report += '\n';
+    });
+
+    return report;
+  }
+
+  document.getElementById('gen-report').addEventListener('click', () => {
+    const report = generateReport();
+    try {
+      navigator.clipboard.writeText(report);
+      showToast('📋', 'Reporte copiado');
+    } catch {
+      // Fallback: show in a prompt-like way
+      const ta = document.createElement('textarea');
+      ta.value = report;
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋', 'Reporte copiado');
+    }
+  });
+
+  document.getElementById('download-report').addEventListener('click', () => {
+    const report = generateReport();
+    const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gastos-${new Date().toISOString().slice(0,10)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📥', 'Reporte descargado');
+  });
+
+  document.getElementById('clear-data').addEventListener('click', () => {
+    if (confirm('¿Borrar TODOS los gastos? Esta accion no se puede deshacer.')) {
+      expenses = [];
+      saveData('expenses', expenses);
+      updateSummary();
+      showToast('🗑', 'Datos borrados');
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
